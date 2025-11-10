@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RPG de Turnos</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #222, #444);
+      color: #f2f2f2;
+      text-align: center;
+      padding: 30px;
+      margin: 0;
+    }
+
+    h1 {
+      margin-bottom: 20px;
+      color: #ffcc00;
+    }
+
+    select,
+    input,
+    button {
+      padding: 10px;
+      margin: 5px;
+      border-radius: 6px;
+      border: none;
+      font-size: 16px;
+    }
+
+    button {
+      background: #ffcc00;
+      color: #000;
+      font-weight: bold;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.2s;
+    }
+
+    button:hover {
+      transform: scale(1.05);
+      background: #ffaa00;
+    }
+
+    button:disabled {
+      background: #666;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    #batalha {
+      display: none;
+      margin-top: 30px;
+    }
+
+    #status {
+      font-size: 18px;
+      margin-bottom: 15px;
+      padding: 10px;
+      background: rgba(0, 0, 0, 0.3);
+      border-radius: 8px;
+    }
+
+    #descEspecial {
+      font-size: 14px;
+      color: #aaa;
+      margin-top: 10px;
+      margin-bottom: 20px;
+    }
+
+    .acoes {
+      margin: 20px 0;
+    }
+
+    .acao-btn {
+      margin: 0 10px;
+    }
+
+    .tooltip {
+      position: relative;
+      display: inline-block;
+    }
+
+    .tooltip .tooltiptext {
+      visibility: hidden;
+      width: 280px;
+      /* Ligeiramente maior */
+      background-color: #1a1a1a;
+      /* Fundo mais escuro */
+      color: #fff;
+      text-align: center;
+      border-radius: 8px;
+      /* Bordas mais arredondadas */
+      padding: 12px;
+      /* Mais padding */
+      position: absolute;
+      z-index: 1000;
+      /* Z-index maior para ficar acima */
+      top: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+      opacity: 0;
+      transition: opacity 0.3s ease, transform 0.2s ease;
+      font-size: 13px;
+      line-height: 1.5;
+      margin-top: 15px;
+
+      /* Efeitos visuais */
+      border: 2px solid #ffcc00;
+      /* Borda amarela */
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.7);
+      /* Sombra */
+      backdrop-filter: blur(10px);
+      /* Efeito de blur no fundo */
+    }
+
+    /* Seta amarela apontando para o botão */
+    .tooltip .tooltiptext::before {
+      content: "";
+      position: absolute;
+      bottom: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+      border-width: 8px;
+      border-style: solid;
+      border-color: transparent transparent #ffcc00 transparent;
+    }
+
+    /* Seta interna (cor do fundo) */
+    .tooltip .tooltiptext::after {
+      content: "";
+      position: absolute;
+      bottom: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+      border-width: 6px;
+      border-style: solid;
+      border-color: transparent transparent #1a1a1a transparent;
+      margin-bottom: 2px;
+    }
+
+    .tooltip:hover .tooltiptext {
+      visibility: visible;
+      opacity: 1;
+      transform: translateX(-50%) translateY(5px);
+      /* Pequena animação */
+    }
+
+    .vida-bar {
+      width: 300px;
+      height: 20px;
+      background: #333;
+      border-radius: 10px;
+      margin: 10px auto;
+      overflow: hidden;
+    }
+
+    .vida-preencher {
+      height: 100%;
+      background: linear-gradient(90deg, #ff4444, #ffaa00, #44ff44);
+      transition: width 0.3s ease;
+    }
+
+    #log {
+      margin-top: 20px;
+      padding: 15px;
+      background: rgba(0, 0, 0, 0.3);
+      border-radius: 8px;
+      max-height: 200px;
+      overflow-y: auto;
+      text-align: left;
+    }
+
+    .log-entry {
+      margin: 5px 0;
+      padding: 5px;
+      border-left: 3px solid #ffcc00;
+    }
+
+    .santuario-ativo {
+      background: #4CAF50 !important;
+      color: white !important;
+      cursor: not-allowed !important;
+      opacity: 0.8 !important;
+    }
+
+    .santuario-ativo:hover {
+      transform: none !important;
+      background: #4CAF50 !important;
+      opacity: 0.8 !important;
+    }
+
+    @keyframes pulse {
+      0% {
+        transform: scale(1);
+      }
+
+      50% {
+        transform: scale(1.05);
+      }
+
+      100% {
+        transform: scale(1);
+      }
+    }
+
+    .santuario-pulse {
+      animation: pulse 2s infinite;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>RPG de Turnos</h1>
+
+  <div id="inicio">
+    <input type="text" id="nome" placeholder="Digite seu nome" />
+    <select id="classe">
+      <option value="Guerreiro">Guerreiro</option>
+      <option value="Mago">Mago</option>
+      <option value="Arqueiro">Arqueiro</option>
+      <option value="Sacerdote">Sacerdote</option>
+      <option value="Ladrão">Ladrão</option>
+    </select>
+    <button onclick="iniciar()">Iniciar Batalha</button>
+  </div>
+
+  <div id="batalha">
+    <div id="status"></div>
+
+    <!-- Barras de Vida -->
+    <div>
+      <div id="vidaJogador" class="vida-bar">
+        <div class="vida-preencher" style="width: 100%"></div>
+      </div>
+      <div id="vidaInimigo" class="vida-bar">
+        <div class="vida-preencher" style="width: 100%"></div>
+      </div>
+    </div>
+
+    <div class="acoes">
+      <div class="tooltip">
+        <button class="acao-btn" id="btnAtacar" onclick="atacar()">Atacar</button>
+        <span class="tooltiptext">Causa dano variável de acordo com sua classe:<br>
+          🗡️ Guerreiro: 20-30 | 🔮 Mago: 15-30 | 🏹 Arqueiro: 18-28<br>
+          🙏 Sacerdote: 8-13 | 🗡️ Ladrão: 15-25</span>
+      </div>
+
+      <div class="tooltip">
+        <button class="acao-btn" id="btnCurar" onclick="curar()">Curar</button>
+        <span class="tooltiptext">Recupera vida de acordo com sua classe:<br>
+          💚 Guerreiro: 5-10 | 🔮 Mago: 5-15 | 🏹 Arqueiro: 5-15<br>
+          🙏 Sacerdote: 15-30 | 🗡️ Ladrão: 5-10</span>
+      </div>
+
+      <div class="tooltip">
+        <button class="acao-btn" id="especialBtn" onclick="especial()"></button>
+        <span id="tooltipEspecial" class="tooltiptext"></span>
+      </div>
+    </div>
+
+    <p id="descEspecial"></p>
+
+    <div id="log"></div>
+  </div>
+
+  <script>
+  let jogador, inimigo;
+  let turnoEmAndamento = false;
+
+  // 🔹 URL base da tua API — altere aqui se usar outra porta
+  const API_URL = "http://localhost:8080/api/jogo";
+
+  function iniciar() {
+    console.log("Iniciando jogo...");
+    const classes = ["Guerreiro", "Mago", "Arqueiro", "Sacerdote", "Ladrão"];
+    const classe = document.getElementById("classe").value;
+    const inimigoClasse = classes[Math.floor(Math.random() * classes.length)];
+
+    jogador = {
+      nome: document.getElementById("nome").value || "Herói",
+      classe: classe,
+      vida: 100,
+      maxVida: 100,
+      semCura: false,
+      turnosSemCura: 0,
+      imune: false,
+      morto: false,
+      reviveu: false
+    };
+
+    inimigo = {
+      nome: "Inimigo",
+      classe: inimigoClasse,
+      vida: 100,
+      maxVida: 100,
+      semCura: false,
+      turnosSemCura: 0,
+      imune: false,
+      morto: false,
+      reviveu: false
+    };
+
+    document.getElementById("inicio").style.display = "none";
+    document.getElementById("batalha").style.display = "block";
+    atualizarDescricao(classe);
+    atualizarStatus();
+    adicionarLog(`Batalha iniciada! ${jogador.nome} (${jogador.classe}) vs ${inimigo.nome} (${inimigo.classe})`);
+  }
+
+  function atualizarDescricao(classe) {
+    const descricoes = {
+      "Guerreiro": "Ataque com Fúria: Dano dobrado, 50% de chance de errar e ficar sem cura por 2 turnos.",
+      "Mago": "Bola de Fogo: 50% de chance de causar 3x dano, ou se queimar se errar.",
+      "Arqueiro": "Tiro Certeiro: 50% de chance de dano e imunidade por 1 turno.",
+      "Sacerdote": "Santuário: Passivo - 50% de chance de reviver automaticamente ao morrer.",
+      "Ladrão": "Roubar: 50% de chance de causar dano e roubar 20% da vida."
+    };
+
+    const tooltips = {
+      "Guerreiro": "⚔️ Ataque com Fúria:<br>• 50% chance: Dano DOBRADO<br>• 50% chance: Erra e fica sem cura por 2 turnos<br>• Dano base: 20-30",
+      "Mago": "🔥 Bola de Fogo:<br>• 50% chance: Dano TRIPLO<br>• 50% chance: Se queima sofrendo dano normal<br>• Dano base: 15-30",
+      "Arqueiro": "🎯 Tiro Preciso:<br>• 50% chance: Ataca sem sofrer dano + causa 50% menos dano<br>• 50% chance: Erra o tiro<br>• Dano base: 18-28",
+      "Sacerdote": "🙏 Santuário (Passivo):<br>• Quando morrer: 50% chance de reviver AUTOMATICAMENTE com metade da vida<br>• Apenas uma vez por batalha<br>• Dano base: 8-13 | Cura: 15-30<br>• Não requer ação do jogador",
+      "Ladrão": "💰 Roubar:<br>• 50% chance: Causa dano + rouba 20% da vida<br>• 50% chance: Falha em roubar<br>• Dano base: 15-25"
+    };
+
+    const nomeBtn =
+      classe === "Guerreiro" ? "Ataque com Fúria" :
+      classe === "Mago" ? "Bola de Fogo" :
+      classe === "Arqueiro" ? "Tiro Certeiro" :
+      classe === "Sacerdote" ? "Santuário (Passivo)" :
+      "Roubar";
+
+    document.getElementById("descEspecial").innerText = descricoes[classe] || "";
+    document.getElementById("especialBtn").innerText = nomeBtn;
+    document.getElementById("tooltipEspecial").innerHTML = tooltips[classe] || "";
+
+    if (classe === "Sacerdote") {
+      const btn = document.getElementById("especialBtn");
+      btn.disabled = true;
+      btn.classList.add('santuario-ativo', 'santuario-pulse');
+      btn.title = "Habilidade passiva - ativa automaticamente quando morrer";
+      btn.style.cursor = "not-allowed";
+      btn.style.opacity = "0.8";
+    }
+  }
+
+  function atualizarStatus() {
+    if (jogador && inimigo) {
+      document.getElementById("status").innerHTML =
+        `<strong>${jogador.nome}</strong> (${jogador.classe}) - Vida: ${jogador.vida}/${jogador.maxVida} | ` +
+        `<strong>${inimigo.nome}</strong> (${inimigo.classe}) - Vida: ${inimigo.vida}/${inimigo.maxVida}`;
+
+      const vidaJogadorPercent = (jogador.vida / jogador.maxVida) * 100;
+      const vidaInimigoPercent = (inimigo.vida / inimigo.maxVida) * 100;
+
+      document.querySelector('#vidaJogador .vida-preencher').style.width = vidaJogadorPercent + '%';
+      document.querySelector('#vidaInimigo .vida-preencher').style.width = vidaInimigoPercent + '%';
+
+      if (jogador.vida <= 0 || inimigo.vida <= 0) {
+        fimDeJogo();
+      }
+    }
+  }
+
+  function adicionarLog(mensagem) {
+    const log = document.getElementById("log");
+    const entry = document.createElement("div");
+    entry.className = "log-entry";
+    entry.textContent = mensagem;
+    log.appendChild(entry);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  // 🔹 Função de turno corrigida (sem API_URL duplicado)
+  function turno(acao) {
+    if (!jogador || !inimigo) {
+      alert("Jogo não iniciado!");
+      return;
+    }
+
+    if (turnoEmAndamento || jogador.vida <= 0 || inimigo.vida <= 0) return;
+
+    turnoEmAndamento = true;
+    desabilitarBotoes(true);
+
+    const dadosTurno = {
+      jogador: { ...jogador },
+      inimigo: { ...inimigo },
+      acao: { nome: acao }
+    };
+
+    console.log("Enviando dados:", dadosTurno);
+
+    fetch(`${API_URL}/turno`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(dadosTurno)
+    })
+      .then(response => {
+        if (!response.ok) throw new Error('Erro HTTP: ' + response.status);
+        return response.json();
+      })
+      .then(data => {
+        console.log("Resposta recebida:", data);
+
+        if (data.sucesso === false) {
+          adicionarLog("❌ " + data.mensagem);
+          return;
+        }
+
+        jogador = { ...jogador, ...data.jogador };
+        inimigo = { ...inimigo, ...data.inimigo };
+
+        data.mensagem.split('\n').forEach(m => {
+          if (m.trim()) adicionarLog(m);
+        });
+
+        atualizarStatus();
+      })
+      .catch(error => {
+        console.error("Erro:", error);
+        adicionarLog("❌ Erro de conexão: " + error.message);
+      })
+      .finally(() => {
+        turnoEmAndamento = false;
+        desabilitarBotoes(false);
+      });
+  }
+
+  function desabilitarBotoes(desabilitar) {
+    document.getElementById("btnAtacar").disabled = desabilitar;
+    document.getElementById("btnCurar").disabled = desabilitar;
+
+    if (jogador.classe !== "Sacerdote") {
+      document.getElementById("especialBtn").disabled = desabilitar;
+    }
+  }
+
+  function fimDeJogo() {
+    let mensagem = "";
+    if (jogador.vida <= 0 && inimigo.vida <= 0) {
+      mensagem = "💀 Empate! Ambos foram derrotados.";
+    } else if (jogador.vida <= 0) {
+      mensagem = "💀 Você foi derrotado! " + inimigo.nome + " venceu!";
+    } else {
+      mensagem = "🎉 Vitória! " + jogador.nome + " derrotou " + inimigo.nome + "!";
+    }
+
+    adicionarLog(mensagem);
+    desabilitarBotoes(true);
+
+    setTimeout(() => {
+      if (confirm(mensagem + "\n\nDeseja jogar novamente?")) reiniciarJogo();
+    }, 500);
+  }
+
+  function reiniciarJogo() {
+    document.getElementById("batalha").style.display = "none";
+    document.getElementById("inicio").style.display = "block";
+    document.getElementById("log").innerHTML = "";
+    turnoEmAndamento = false;
+    jogador = null;
+    inimigo = null;
+  }
+
+  function atacar() {
+    adicionarLog("🎯 " + jogador.nome + " prepara um ataque...");
+    turno("ataque");
+  }
+
+  function curar() {
+    adicionarLog("💚 " + jogador.nome + " tenta se curar...");
+    turno("cura");
+  }
+
+  function especial() {
+    if (jogador.classe === "Sacerdote") {
+      adicionarLog("🙏 O Santuário é uma habilidade passiva que ativa automaticamente quando " + jogador.nome + " morrer.");
+      return;
+    }
+
+    if (document.getElementById("especialBtn").disabled) return;
+
+    adicionarLog("✨ " + jogador.nome + " usa habilidade especial...");
+    turno("especial");
+  }
+
+  console.log("Script do jogo carregado!");
+</script>
+
+
+</body>
+
+</html>
